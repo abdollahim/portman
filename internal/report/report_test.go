@@ -41,19 +41,41 @@ func TestNextRun(t *testing.T) {
 }
 
 func TestBuildMessageShowsBothSides(t *testing.T) {
-	local := Payload{Label: "inside", LimitGB: 50, CountMode: "sum", Snapshot: stats.Snapshot{Interface: "eth0"}}
-
-	msg := BuildMessage("2026-11-24", "Asia/Tehran", local, nil, errors.New("timeout"))
-	for _, want := range []string{"[inside]", "not reachable: timeout", "Cycle to date"} {
+	local := Payload{
+		Label: "inside", LimitGB: 50, CountMode: "sum",
+		Snapshot: stats.Snapshot{Interface: "eth0", CycleStart: "2026-11-27"},
+	}
+	msg := BuildMessage("2026-12-01", "Asia/Tehran", local, nil, errors.New("timeout"))
+	for _, want := range []string{
+		"INSIDE (eth0)", "FOREIGN: not reachable (timeout)", "Cycle from 2026-11-27", "of 50 GiB",
+	} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("message missing %q:\n%s", want, msg)
 		}
 	}
 
 	foreign := Payload{Label: "foreign", CountMode: "sum", Snapshot: stats.Snapshot{Interface: "eth0"}}
-	msg = BuildMessage("2026-11-24", "Asia/Tehran", local, &foreign, nil)
-	if !strings.Contains(msg, "[foreign]") || strings.Contains(msg, "not reachable") {
+	msg = BuildMessage("2026-12-01", "Asia/Tehran", local, &foreign, nil)
+	if !strings.Contains(msg, "FOREIGN (eth0)") || strings.Contains(msg, "not reachable") {
 		t.Fatalf("foreign section missing or wrong:\n%s", msg)
+	}
+}
+
+func TestSummaryShowsBridgeAndOther(t *testing.T) {
+	p := Payload{
+		Label: "foreign", CountMode: "sum",
+		Snapshot: stats.Snapshot{
+			Interface: "eth0",
+			Today: stats.Day{
+				NICRx: 10 * gib, NICTx: 5 * gib,
+				BridgeUp: 2 * gib, BridgeDown: 1 * gib,
+			},
+		},
+	}
+	msg := BuildMessage("2026-12-01", "Asia/Tehran", p, nil, nil)
+	want := "Today: 15.0 GiB (bridge 3.0 GiB, other 12.0 GiB)"
+	if !strings.Contains(msg, want) {
+		t.Fatalf("missing %q in:\n%s", want, msg)
 	}
 }
 
@@ -116,30 +138,5 @@ func TestBaleGivesUp(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatalf("calls = %d, want 2", calls)
-	}
-}
-
-func TestSectionSeparatesPortmanFromOther(t *testing.T) {
-	p := Payload{
-		Label:     "foreign",
-		CountMode: "sum",
-		Snapshot: stats.Snapshot{
-			Interface: "eth0",
-			Month: stats.Day{
-				NICRx: 1000, NICTx: 1000,
-				BridgeUp: 300, BridgeDown: 200, BridgeConns: 4,
-			},
-		},
-	}
-	msg := BuildMessage("2026-11-28", "Asia/Tehran", p, nil, nil)
-	for _, want := range []string{
-		"whole server (in+out): 2.0 KiB",
-		"portman bridge: 500 B",
-		"other (SSH, panel, OS, direct clients): 1.5 KiB",
-		"Cycle to date",
-	} {
-		if !strings.Contains(msg, want) {
-			t.Fatalf("missing %q in:\n%s", want, msg)
-		}
 	}
 }

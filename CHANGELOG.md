@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-02
+
+### Changed
+- Daily report is shorter: one line each for today and yesterday, showing the whole-server total with the bridge and other shares in brackets. The billing cycle shows its total against the limit. Connection counts are no longer in the report; they remain in the logs.
+
 ## [0.7.2] - 2026-11-28
 
 ### Changed

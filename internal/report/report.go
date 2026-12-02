@@ -89,58 +89,58 @@ func FetchForeign(cfg config.Config, timeout time.Duration) (Payload, error) {
 	return p, nil
 }
 
-// BuildMessage formats the report as plain text, which needs no markup.
+// BuildMessage formats the report as a short plain-text summary.
 func BuildMessage(date, zone string, local Payload, foreign *Payload, foreignErr error) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "portman daily report\n%s (%s)\n\n", date, zone)
+	fmt.Fprintf(&b, "portman report %s (%s)\n", date, zone)
 	writeSection(&b, local)
-	b.WriteString("\n")
 	switch {
 	case foreign != nil:
 		writeSection(&b, *foreign)
 	case foreignErr != nil:
-		fmt.Fprintf(&b, "[foreign] not reachable: %v\n", foreignErr)
+		fmt.Fprintf(&b, "\nFOREIGN: not reachable (%v)\n", foreignErr)
 	}
 	return b.String()
 }
 
+// writeSection prints one server: today, yesterday, and the billing cycle.
+// The total is the whole server (in + out). Bridge is portman's share, and
+// other is the rest: SSH, the panel, OS updates, and direct clients.
 func writeSection(b *strings.Builder, p Payload) {
 	s := p.Snapshot
-	fmt.Fprintf(b, "[%s] interface %s\n", p.Label, s.Interface)
-
-	fmt.Fprintf(b, "  Today:\n")
-	writeBreakdown(b, s.Today)
-
-	fmt.Fprintf(b, "  Yesterday:\n")
-	writeBreakdown(b, s.Yesterday)
+	fmt.Fprintf(b, "\n%s (%s)\n", strings.ToUpper(p.Label), s.Interface)
+	writeDayLine(b, "Today", s.Today)
+	writeDayLine(b, "Yesterday", s.Yesterday)
 
 	used := s.Month.Billable(p.CountMode)
 	if p.LimitGB > 0 {
-		fmt.Fprintf(b, "  Cycle to date (since %s), whole server billable: %s of %.0f GB (%.1f%%)\n",
-			s.CycleStart, HumanBytes(used), p.LimitGB, float64(used)/(p.LimitGB*gib)*100)
+		pct := float64(used) / (p.LimitGB * gib) * 100
+		fmt.Fprintf(b, "  Cycle from %s: %s of %.0f GiB (%.0f%%)\n",
+			s.CycleStart, fmtSize(used), p.LimitGB, pct)
 	} else {
-		fmt.Fprintf(b, "  Cycle to date (since %s), whole server billable: %s (no limit set)\n",
-			s.CycleStart, HumanBytes(used))
+		fmt.Fprintf(b, "  Cycle from %s: %s (no limit)\n", s.CycleStart, fmtSize(used))
 	}
-	fmt.Fprintf(b, "  Cycle to date (since %s) breakdown:\n", s.CycleStart)
-	writeBreakdown(b, s.Month)
 }
 
-// writeBreakdown prints whole-server traffic split into portman and everything else.
-// Whole-server figures come from the network interface (in + out). Portman figures
-// are the tunnel's own counts. "Other" is the difference, clamped at zero, so it
-// includes SSH, the panel, OS updates, direct clients, and TLS overhead.
-func writeBreakdown(b *strings.Builder, d stats.Day) {
+// writeDayLine prints one period on one line: the whole-server total,
+// then the bridge and other shares in brackets.
+func writeDayLine(b *strings.Builder, label string, d stats.Day) {
 	server := d.NICRx + d.NICTx
-	portman := d.BridgeUp + d.BridgeDown
-	other := server - portman
+	bridge := d.BridgeUp + d.BridgeDown
+	other := server - bridge
 	if other < 0 {
 		other = 0
 	}
-	fmt.Fprintf(b, "    whole server (in+out): %s  [received %s, sent %s]\n",
-		HumanBytes(server), HumanBytes(d.NICRx), HumanBytes(d.NICTx))
-	fmt.Fprintf(b, "    portman bridge: %s  (%d connections)\n", HumanBytes(portman), d.BridgeConns)
-	fmt.Fprintf(b, "    other (SSH, panel, OS, direct clients): %s\n", HumanBytes(other))
+	fmt.Fprintf(b, "  %s: %s (bridge %s, other %s)\n",
+		label, fmtSize(server), fmtSize(bridge), fmtSize(other))
+}
+
+// fmtSize shows GiB from 1 GiB up, and smaller values in MiB or KiB.
+func fmtSize(n int64) string {
+	if n >= gib {
+		return fmt.Sprintf("%.1f GiB", float64(n)/gib)
+	}
+	return HumanBytes(n)
 }
 
 // HumanBytes formats n with binary units, for example 1.5 KiB.
