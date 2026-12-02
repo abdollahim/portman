@@ -14,6 +14,9 @@ This file lists planned work. Each item becomes a release when it's finished, te
 - **0.6.1**: `billing_day` accepts 1 to 31. In shorter months, the cycle starts on the last day.
 - **0.6.2**: Billing settings documented per server, with a test that each server keeps its own cycle.
 - **0.7.0**: Connectivity checks: scheduled ping and DNS report through the bot, targets in a JSON file, `-checks-now`, `checks` config section.
+- **0.7.1**: `-v` as a short alias for `-version`, with a test for the version string.
+- **0.7.2**: Daily report separates whole-server traffic (the billing figure) from portman bridge traffic and other traffic.
+- **0.7.3**: Shorter daily report: one line per period, with the bridge and other shares in brackets.
 
 ## Next
 
