@@ -17,6 +17,7 @@ This file lists planned work. Each item becomes a release when it's finished, te
 - **0.7.1**: `-v` as a short alias for `-version`, with a test for the version string.
 - **0.7.2**: Daily report separates whole-server traffic (the billing figure) from portman bridge traffic and other traffic.
 - **0.7.3**: Shorter daily report: one line per period, with the bridge and other shares in brackets.
+- **0.7.4**: Daily report shows each server's version in its header.
 
 ## Next
 
