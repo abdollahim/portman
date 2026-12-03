@@ -24,18 +24,21 @@ const gib = 1024 * 1024 * 1024
 // Payload is one server's numbers. It goes into the report and is served at /stats.
 type Payload struct {
 	Label     string         `json:"label"`
+	Version   string         `json:"version,omitempty"`
 	LimitGB   float64        `json:"monthly_limit_gb"`
 	CountMode string         `json:"count_mode"`
 	Snapshot  stats.Snapshot `json:"snapshot"`
 }
 
 // LocalPayload samples this server's interface and returns its numbers.
-func LocalPayload(cfg config.Config, store *stats.Store, now time.Time) Payload {
+// version is the binary's version string, shown in the report.
+func LocalPayload(cfg config.Config, store *stats.Store, now time.Time, version string) Payload {
 	if err := store.Sample(now); err != nil {
 		logging.Logf("warn", "stats sample failed: %v", err)
 	}
 	return Payload{
 		Label:     cfg.Stats.Label,
+		Version:   version,
 		LimitGB:   cfg.Stats.MonthlyLimitGB,
 		CountMode: cfg.Stats.Mode(),
 		Snapshot:  store.Snapshot(now),
@@ -108,7 +111,11 @@ func BuildMessage(date, zone string, local Payload, foreign *Payload, foreignErr
 // other is the rest: SSH, the panel, OS updates, and direct clients.
 func writeSection(b *strings.Builder, p Payload) {
 	s := p.Snapshot
-	fmt.Fprintf(b, "\n%s (%s)\n", strings.ToUpper(p.Label), s.Interface)
+	header := strings.ToUpper(p.Label)
+	if p.Version != "" {
+		header += " " + p.Version
+	}
+	fmt.Fprintf(b, "\n%s (%s)\n", header, s.Interface)
 	writeDayLine(b, "Today", s.Today)
 	writeDayLine(b, "Yesterday", s.Yesterday)
 
@@ -159,7 +166,7 @@ func HumanBytes(n int64) string {
 
 // SendDaily collects both servers and sends one report to Bale.
 // It doesn't save the state file: the sample loop owns that file.
-func SendDaily(cfg config.Config, store *stats.Store, now time.Time) error {
+func SendDaily(cfg config.Config, store *stats.Store, now time.Time, version string) error {
 	if !cfg.Notify.Enabled {
 		return errors.New("notify is disabled in the config")
 	}
@@ -168,7 +175,7 @@ func SendDaily(cfg config.Config, store *stats.Store, now time.Time) error {
 		return err
 	}
 
-	local := LocalPayload(cfg, store, now)
+	local := LocalPayload(cfg, store, now, version)
 
 	var foreign *Payload
 	var foreignErr error
@@ -201,7 +208,7 @@ func SendDaily(cfg config.Config, store *stats.Store, now time.Time) error {
 }
 
 // RunDaily sends the report every day at notify.send_at, in the stats timezone.
-func RunDaily(cfg config.Config, store *stats.Store) {
+func RunDaily(cfg config.Config, store *stats.Store, version string) {
 	loc, err := cfg.Stats.Location()
 	if err != nil {
 		logging.Logf("error", "daily report disabled: %v", err)
@@ -216,7 +223,7 @@ func RunDaily(cfg config.Config, store *stats.Store) {
 		next := NextRun(time.Now(), hour, minute, loc)
 		logging.Logf("info", "next daily report at %s", next.Format(time.RFC3339))
 		time.Sleep(time.Until(next))
-		if err := SendDaily(cfg, store, time.Now()); err != nil {
+		if err := SendDaily(cfg, store, time.Now(), version); err != nil {
 			logging.Logf("error", "daily report failed: %v", err)
 		}
 	}

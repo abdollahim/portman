@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-03
+
+### Changed
+- Daily report shows each server's version in its header, for example `INSIDE 0.7.4 (ens160)`. The foreign version comes from its stats endpoint.
+
 ## [0.7.3] - 2026-12-02
 
 ### Changed

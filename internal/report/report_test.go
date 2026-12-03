@@ -140,3 +140,14 @@ func TestBaleGivesUp(t *testing.T) {
 		t.Fatalf("calls = %d, want 2", calls)
 	}
 }
+
+func TestHeaderShowsVersion(t *testing.T) {
+	p := Payload{
+		Label: "foreign", Version: "0.7.3", CountMode: "sum",
+		Snapshot: stats.Snapshot{Interface: "eth0"},
+	}
+	msg := BuildMessage("2026-12-03", "Asia/Tehran", p, nil, nil)
+	if !strings.Contains(msg, "FOREIGN 0.7.3 (eth0)") {
+		t.Fatalf("header missing version:\n%s", msg)
+	}
+}

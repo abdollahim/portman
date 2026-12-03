@@ -100,7 +100,7 @@ func runClient(cfg config.Config, reportNow, checksNow bool) {
 			fmt.Fprintln(os.Stderr, "-report-now needs stats.enabled and notify.enabled in the config")
 			os.Exit(1)
 		}
-		if err := report.SendDaily(cfg, store, time.Now()); err != nil {
+		if err := report.SendDaily(cfg, store, time.Now(), version); err != nil {
 			logging.Logf("error", "report failed: %v", err)
 			os.Exit(1)
 		}
@@ -124,7 +124,7 @@ func runClient(cfg config.Config, reportNow, checksNow bool) {
 		go sampleLoop(cfg, store)
 	}
 	if cfg.Notify.Enabled {
-		go report.RunDaily(cfg, store)
+		go report.RunDaily(cfg, store, version)
 	}
 	if cfg.Checks.Enabled {
 		go checks.RunScheduled(cfg)
@@ -182,7 +182,7 @@ func serveStats(cfg config.Config, store *stats.Store) {
 	logging.Logf("info", "stats endpoint listening on %s (client certificate required)", cfg.Stats.ListenAddr)
 
 	provide := func(now time.Time) report.Payload {
-		return report.LocalPayload(cfg, store, now)
+		return report.LocalPayload(cfg, store, now, version)
 	}
 	if err := report.ServeStats(ln, tlsCfg, provide); err != nil {
 		logging.Logf("error", "stats endpoint stopped: %v", err)
