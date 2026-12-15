@@ -9,10 +9,11 @@ import (
 	"portman/internal/logging"
 	"portman/internal/report"
 	"portman/internal/schedule"
+	"portman/internal/tunnel"
 )
 
-// RunOnce probes every target, builds the report, and sends it to the bot.
-// The target file is read on every run, so edits take effect without a restart.
+// RunOnce probes every target, checks the bridge's TLS handshake, builds the
+// report, and sends it to the bot. The target file is read on every run.
 func RunOnce(cfg config.Config, now time.Time) error {
 	tf, err := LoadTargets(cfg.Checks.TargetsFile)
 	if err != nil {
@@ -30,6 +31,16 @@ func RunOnce(cfg config.Config, now time.Time) error {
 		label = "portman"
 	}
 	msg := BuildReport(label, now.In(loc), loc.String(), results)
+
+	if cfg.RemoteAddr != "" {
+		tc, err := tunnel.NewClientTLSConfig(cfg)
+		if err != nil {
+			msg += "\nbridge TLS handshake: config error (" + err.Error() + ")\n"
+		} else {
+			hs := CheckHandshake(cfg.RemoteAddr, cfg.ServerName, tc, 15*time.Second)
+			msg += "\n" + HandshakeLine(hs) + "\n"
+		}
+	}
 
 	bot := report.Bale{
 		BaseURL:  cfg.Notify.BaleBase(),
