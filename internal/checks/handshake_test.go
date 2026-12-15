@@ -74,4 +74,12 @@ func TestCheckHandshakeOKAndFail(t *testing.T) {
 	if bad.OK {
 		t.Fatal("expected a failure against a closed port")
 	}
+
+	if good.Phase != PhaseDone {
+		t.Fatalf("successful handshake phase = %q, want %q", good.Phase, PhaseDone)
+	}
+
+	if bad.Phase != PhaseTCP {
+		t.Fatalf("closed-port phase = %q, want %q", bad.Phase, PhaseTCP)
+	}
 }
