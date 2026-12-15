@@ -5,6 +5,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-16
+
+### Changed
+- The bridge TLS handshake check reports the stage where the attempt stopped: TCP connect, waiting for the server's reply, or receiving the reply. Each report line includes the bytes sent and received, the time to the first reply, and the error category (timeout, connection reset by peer, connection closed by peer, certificate error).
+
+### Added
+- `HandshakeResult` carries the phase, cause, and byte counts for each attempt, and `HandshakeLine` formats them. Tests cover a successful handshake and a closed port.
+
+## [0.7.6] - 2026-12-16
+
+### Added
+- Connectivity checks include a bridge TLS handshake probe, so each report shows whether the bridge's TLS handshake completes, not only whether ping answers.
+- `internal/checks/handshake.go` and its tests.
+
 ## [0.7.5] - 2026-12-15
 
 ### Added

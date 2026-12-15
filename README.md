@@ -121,6 +121,19 @@ cd / && sudo -u portman /usr/local/bin/portman -config /etc/portman/client.json 
 
 Limits: sampling runs every `sample_interval`, so an abrupt stop can lose up to one interval of counts. If the inside server is off at `send_at`, that day's report is not sent.
 
+### Bridge handshake line
+
+Each connectivity report ends with one line about the bridge's TLS handshake. It reports where the attempt stopped:
+
+- `OK in ...`: the handshake completed. The line shows the total time, the TCP connect time, the bytes sent and received, and the time to the first reply.
+- `FAILED at TCP connect`: the connection to the bridge port never opened.
+- `FAILED at waiting for the server's reply to the ClientHello`: the handshake request left the inside server, and no reply arrived.
+- `FAILED at receiving the server's reply`: some of the reply arrived, but the handshake did not finish.
+
+The error category follows: `timeout`, `connection reset by peer`, `connection closed by peer`, `connection refused`, or `certificate error`.
+
+If `sent` is large and `received` is `0 B`, the server's reply isn't reaching the inside server.
+
 ## Configuration reference
 
 JSON numbers must not have leading zeros. Write `billing_day` as `1`, not `01`.
@@ -855,6 +868,7 @@ systemctl is-active portman-client
 | Checks show `ping no reply` with `-checks-now` working in a terminal | `systemctl show portman-client -p AmbientCapabilities` | Add `AmbientCapabilities=CAP_NET_RAW` and `CapabilityBoundingSet=CAP_NET_RAW` to the client unit, then `daemon-reload` and restart. |
 | Checks show `PARTIAL` with ping OK and `DNS no answer` | The address's resolver | The resolver refuses queries from outside its network. This is expected for some ISP resolvers. Treat it as "host up, DNS closed to us." |
 | Config readable by other users | `ls -l /etc/portman/client.json` | Set mode `0640` (see File permissions). The config holds the bot token. |
+| `bridge TLS handshake ... FAILED at waiting for the server's reply` | Handshake request sent, no reply | The path is dropping the server's reply. See DIAGNOSTICS.md, section 4. |
 
 ### Security
 

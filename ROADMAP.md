@@ -19,6 +19,8 @@ This file lists planned work. Each item becomes a release when it's finished, te
 - **0.7.3**: Shorter daily report: one line per period, with the bridge and other shares in brackets.
 - **0.7.4**: Daily report shows each server's version in its header.
 - **0.7.5**: `send_at` accepts a list of times for the traffic report and connectivity checks.
+- **0.7.6**: Connectivity checks include a bridge TLS handshake probe.
+- **0.7.7**: Handshake probe reports the stage where it stopped, with byte counts, timing, and error category.
 
 ## Next
 
@@ -58,7 +60,6 @@ Planned:
 - Multiple backends or multiple bridges per client, with failover.
 - Native Windows service support.
 - A Bale or Telegram alert when a server stops reporting.
-- A TLS handshake probe in the connectivity checks, so the report shows whether the bridge completes a handshake, not only whether ping answers.
 
 ## Criteria for 1.0.0
 
