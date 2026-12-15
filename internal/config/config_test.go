@@ -177,7 +177,7 @@ func TestStatsAndNotifyValidation(t *testing.T) {
 		ClientCertFile: "c.pem", ClientKeyFile: "k.pem",
 	}
 	goodStats := Stats{Enabled: true, Label: "inside", StatePath: "s.json", Interface: "eth0", Timezone: "Asia/Tehran"}
-	goodNotify := Notify{Enabled: true, BotToken: "123456789:TOKEN", ChatID: "1", SendAt: "23:55", ForeignStatsAddr: "h:4444"}
+	goodNotify := Notify{Enabled: true, BotToken: "123456789:TOKEN", ChatID: "1", SendAt: Times{"23:55"}, ForeignStatsAddr: "h:4444"}
 
 	cases := []struct {
 		name    string
@@ -193,7 +193,7 @@ func TestStatsAndNotifyValidation(t *testing.T) {
 		{"notify without stats", func(c *Config) { c.Notify = goodNotify }, true},
 		{"notify valid", func(c *Config) { c.Stats = goodStats; c.Notify = goodNotify }, false},
 		{"notify without token", func(c *Config) { c.Stats = goodStats; c.Notify = goodNotify; c.Notify.BotToken = "" }, true},
-		{"bad send_at", func(c *Config) { c.Stats = goodStats; c.Notify = goodNotify; c.Notify.SendAt = "25:99" }, true},
+		{"bad send_at", func(c *Config) { c.Stats = goodStats; c.Notify = goodNotify; c.Notify.SendAt = Times{"25:99"} }, true},
 		{"foreign fetch without client cert", func(c *Config) {
 			c.Stats = goodStats
 			c.Notify = goodNotify
@@ -255,12 +255,12 @@ func TestChecksValidation(t *testing.T) {
 		Mode: "client", ListenAddr: "127.0.0.1:20001", LogPath: "x.log", RemoteAddr: "h:4443",
 		ClientCertFile: "c.pem", ClientKeyFile: "k.pem",
 		Notify: Notify{BotToken: "123456:TOKEN", ChatID: "1"},
-		Checks: Checks{Enabled: true, SendDays: []string{"friday"}, SendAt: "07:00", TargetsFile: "t.json"},
+		Checks: Checks{Enabled: true, SendDays: []string{"friday"}, SendAt: Times{"07:00"}, TargetsFile: "t.json"},
 	}
 	server := Config{
 		Mode: "server", ListenAddr: ":4443", LogPath: "x.log",
 		CertFile: "c.pem", KeyFile: "k.pem", BackendAddr: "127.0.0.1:10000",
-		Checks: Checks{Enabled: true, SendDays: []string{"friday"}, SendAt: "07:00", TargetsFile: "t.json"},
+		Checks: Checks{Enabled: true, SendDays: []string{"friday"}, SendAt: Times{"07:00"}, TargetsFile: "t.json"},
 	}
 
 	cases := []struct {
@@ -272,13 +272,13 @@ func TestChecksValidation(t *testing.T) {
 		{"valid", base, func(*Config) {}, false},
 		{"no days", base, func(c *Config) { c.Checks.SendDays = nil }, true},
 		{"unknown day", base, func(c *Config) { c.Checks.SendDays = []string{"funday"} }, true},
-		{"bad time", base, func(c *Config) { c.Checks.SendAt = "7am" }, true},
+		{"bad time", base, func(c *Config) { c.Checks.SendAt = Times{"7am"} }, true},
 		{"no targets file", base, func(c *Config) { c.Checks.TargetsFile = "" }, true},
 		{"bad timezone", base, func(c *Config) { c.Checks.Timezone = "Mars/Base" }, true},
 		{"no bot token", base, func(c *Config) { c.Notify.BotToken = "" }, true},
 		{"telegram provider", base, func(c *Config) { c.Notify.Provider = "telegram" }, false},
 		{"unknown provider", base, func(c *Config) { c.Notify.Provider = "signal" }, true},
-		{"disabled ignores bad fields", base, func(c *Config) { c.Checks.Enabled = false; c.Checks.SendAt = "bad" }, false},
+		{"disabled ignores bad fields", base, func(c *Config) { c.Checks.Enabled = false; c.Checks.SendAt = Times{"bad"} }, false},
 		{"server refuses checks", server, func(*Config) {}, true},
 	}
 	for _, tc := range cases {

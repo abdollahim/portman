@@ -1,4 +1,4 @@
-// Package report builds the daily traffic report, sends it to Bale, and serves
+// Package report builds the traffic report, sends it to the bot, and serves
 // this server's counters to the other side over mutual TLS.
 package report
 
@@ -15,6 +15,7 @@ import (
 
 	"portman/internal/config"
 	"portman/internal/logging"
+	"portman/internal/schedule"
 	"portman/internal/stats"
 	"portman/internal/tunnel"
 )
@@ -93,9 +94,9 @@ func FetchForeign(cfg config.Config, timeout time.Duration) (Payload, error) {
 }
 
 // BuildMessage formats the report as a short plain-text summary.
-func BuildMessage(date, zone string, local Payload, foreign *Payload, foreignErr error) string {
+func BuildMessage(stamp, zone string, local Payload, foreign *Payload, foreignErr error) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "portman report %s (%s)\n", date, zone)
+	fmt.Fprintf(&b, "portman report %s (%s)\n", stamp, zone)
 	writeSection(&b, local)
 	switch {
 	case foreign != nil:
@@ -164,7 +165,7 @@ func HumanBytes(n int64) string {
 	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
-// SendDaily collects both servers and sends one report to Bale.
+// SendDaily collects both servers and sends one report to the bot.
 // It doesn't save the state file: the sample loop owns that file.
 func SendDaily(cfg config.Config, store *stats.Store, now time.Time, version string) error {
 	if !cfg.Notify.Enabled {
@@ -189,8 +190,8 @@ func SendDaily(cfg config.Config, store *stats.Store, now time.Time, version str
 		}
 	}
 
-	date := now.In(loc).Format("2006-01-02")
-	msg := BuildMessage(date, loc.String(), local, foreign, foreignErr)
+	stamp := now.In(loc).Format("2006-01-02 15:04")
+	msg := BuildMessage(stamp, loc.String(), local, foreign, foreignErr)
 
 	bale := Bale{
 		BaseURL:  cfg.Notify.BaleBase(),
@@ -203,38 +204,33 @@ func SendDaily(cfg config.Config, store *stats.Store, now time.Time, version str
 	if err := bale.Send(msg); err != nil {
 		return fmt.Errorf("send report: %w", err)
 	}
-	logging.Logf("info", "daily report sent for %s", date)
+	logging.Logf("info", "report sent for %s", stamp)
 	return nil
 }
 
-// RunDaily sends the report every day at notify.send_at, in the stats timezone.
+// RunDaily sends the report at each time in notify.send_at, in the stats timezone.
 func RunDaily(cfg config.Config, store *stats.Store, version string) {
 	loc, err := cfg.Stats.Location()
 	if err != nil {
-		logging.Logf("error", "daily report disabled: %v", err)
+		logging.Logf("error", "report disabled: %v", err)
 		return
 	}
-	hour, minute, err := cfg.Notify.Clock()
+	clocks, err := cfg.Notify.Clocks()
 	if err != nil {
-		logging.Logf("error", "daily report disabled: %v", err)
+		logging.Logf("error", "report disabled: %v", err)
 		return
 	}
 	for {
-		next := NextRun(time.Now(), hour, minute, loc)
-		logging.Logf("info", "next daily report at %s", next.Format(time.RFC3339))
+		next := schedule.NextAt(time.Now(), nil, clocks, loc)
+		logging.Logf("info", "next report at %s", next.Format(time.RFC3339))
 		time.Sleep(time.Until(next))
 		if err := SendDaily(cfg, store, time.Now(), version); err != nil {
-			logging.Logf("error", "daily report failed: %v", err)
+			logging.Logf("error", "report failed: %v", err)
 		}
 	}
 }
 
-// NextRun returns the first hour:minute in loc that is after now.
+// NextRun returns the first hour:minute in loc after now.
 func NextRun(now time.Time, hour, minute int, loc *time.Location) time.Time {
-	local := now.In(loc)
-	next := time.Date(local.Year(), local.Month(), local.Day(), hour, minute, 0, 0, loc)
-	if !next.After(now) {
-		next = next.AddDate(0, 0, 1)
-	}
-	return next
+	return schedule.NextAt(now, nil, []schedule.Clock{{Hour: hour, Minute: minute}}, loc)
 }

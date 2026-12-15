@@ -8,6 +8,7 @@ import (
 	"portman/internal/config"
 	"portman/internal/logging"
 	"portman/internal/report"
+	"portman/internal/schedule"
 )
 
 // RunOnce probes every target, builds the report, and sends it to the bot.
@@ -45,14 +46,14 @@ func RunOnce(cfg config.Config, now time.Time) error {
 	return nil
 }
 
-// RunScheduled sends the report on each configured weekday at checks.send_at.
+// RunScheduled sends the report on each configured weekday at each time in checks.send_at.
 func RunScheduled(cfg config.Config) {
 	days, err := cfg.Checks.Weekdays()
 	if err != nil {
 		logging.Logf("error", "connectivity checks disabled: %v", err)
 		return
 	}
-	hour, minute, err := cfg.Checks.ClockAt()
+	clocks, err := cfg.Checks.Clocks()
 	if err != nil {
 		logging.Logf("error", "connectivity checks disabled: %v", err)
 		return
@@ -64,7 +65,7 @@ func RunScheduled(cfg config.Config) {
 	}
 
 	for {
-		next := NextCheck(time.Now(), days, hour, minute, loc)
+		next := schedule.NextAt(time.Now(), days, clocks, loc)
 		logging.Logf("info", "next connectivity check at %s", next.Format(time.RFC3339))
 		time.Sleep(time.Until(next))
 		if err := RunOnce(cfg, time.Now()); err != nil {
@@ -73,19 +74,7 @@ func RunScheduled(cfg config.Config) {
 	}
 }
 
-// NextCheck returns the first time after now that falls on one of days at hour:minute in loc.
+// NextCheck returns the first time after now on one of days at hour:minute in loc.
 func NextCheck(now time.Time, days []time.Weekday, hour, minute int, loc *time.Location) time.Time {
-	local := now.In(loc)
-	for i := 0; i <= 7; i++ {
-		candidate := time.Date(local.Year(), local.Month(), local.Day()+i, hour, minute, 0, 0, loc)
-		if !candidate.After(now) {
-			continue
-		}
-		for _, d := range days {
-			if candidate.Weekday() == d {
-				return candidate
-			}
-		}
-	}
-	return now.Add(24 * time.Hour) // unreachable when days is non-empty
+	return schedule.NextAt(now, days, []schedule.Clock{{Hour: hour, Minute: minute}}, loc)
 }

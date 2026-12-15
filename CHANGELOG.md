@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-15
+
+### Added
+- `notify.send_at` and `checks.send_at` accept a list of times, so the traffic report and the connectivity check can run several times a day. A single string still works.
+- `internal/schedule` package: one scheduler for daily, weekday, and multi-time jobs, with tests.
+
+### Changed
+- The traffic report header shows the send time, for example `portman report 2026-12-15 13:00 (Asia/Tehran)`.
+- The traffic report and the connectivity check use the same scheduler.
+
 ## [0.7.4] - 2026-12-03
 
 ### Changed

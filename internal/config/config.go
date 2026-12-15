@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // embeds the timezone database so zones work on any machine
+
+	"portman/internal/schedule"
 )
 
 type Config struct {
@@ -30,6 +32,24 @@ type Config struct {
 	Checks         Checks `json:"checks"`
 }
 
+// Times is a list of HH:MM send times. In JSON it accepts one string or an array.
+type Times []string
+
+// UnmarshalJSON accepts "23:55" or ["07:00", "23:55"].
+func (t *Times) UnmarshalJSON(data []byte) error {
+	var one string
+	if err := json.Unmarshal(data, &one); err == nil {
+		*t = Times{one}
+		return nil
+	}
+	var many []string
+	if err := json.Unmarshal(data, &many); err != nil {
+		return errors.New(`send time must be "HH:MM" or a list such as ["07:00", "23:55"]`)
+	}
+	*t = many
+	return nil
+}
+
 // Stats controls traffic counting. Either server can enable it.
 type Stats struct {
 	Enabled        bool    `json:"enabled"`
@@ -44,14 +64,14 @@ type Stats struct {
 	ListenAddr     string  `json:"listen_addr,omitempty"`
 }
 
-// Notify controls the daily traffic report. It runs on the inside (client) server only.
+// Notify controls the traffic report. It runs on the inside (client) server only.
 type Notify struct {
 	Enabled          bool   `json:"enabled"`
 	Provider         string `json:"provider,omitempty"`
 	APIBase          string `json:"api_base,omitempty"`
 	BotToken         string `json:"bot_token,omitempty"`
 	ChatID           string `json:"chat_id,omitempty"`
-	SendAt           string `json:"send_at,omitempty"`
+	SendAt           Times  `json:"send_at,omitempty"`
 	ForeignStatsAddr string `json:"foreign_stats_addr,omitempty"`
 }
 
@@ -60,7 +80,7 @@ type Notify struct {
 type Checks struct {
 	Enabled     bool     `json:"enabled"`
 	SendDays    []string `json:"send_days,omitempty"`
-	SendAt      string   `json:"send_at,omitempty"`
+	SendAt      Times    `json:"send_at,omitempty"`
 	Timezone    string   `json:"timezone,omitempty"`
 	TargetsFile string   `json:"targets_file,omitempty"`
 }
@@ -127,9 +147,7 @@ func (s Stats) Mode() string {
 	return "sum"
 }
 
-// BaleBase returns the bot API base URL without a trailing slash. api_base overrides
-// the default; otherwise the provider picks the host. Telegram and Bale share the
-// same sendMessage API, so the same sender works for both.
+// BaleBase returns the bot API base URL without a trailing slash.
 func (n Notify) BaleBase() string {
 	if n.APIBase != "" {
 		return strings.TrimRight(n.APIBase, "/")
@@ -140,14 +158,14 @@ func (n Notify) BaleBase() string {
 	return defaultBaleAPI
 }
 
-// Clock returns the traffic report send time as hour and minute.
-func (n Notify) Clock() (int, int, error) {
-	return parseClock(n.SendAt, "notify.send_at")
+// Clocks returns the traffic report send times.
+func (n Notify) Clocks() ([]schedule.Clock, error) {
+	return schedule.ParseClocks(n.SendAt)
 }
 
-// ClockAt returns the connectivity check send time as hour and minute.
-func (c Checks) ClockAt() (int, int, error) {
-	return parseClock(c.SendAt, "checks.send_at")
+// Clocks returns the connectivity check send times.
+func (c Checks) Clocks() ([]schedule.Clock, error) {
+	return schedule.ParseClocks(c.SendAt)
 }
 
 // Weekdays returns the connectivity check send days as time.Weekday values.
@@ -170,14 +188,6 @@ func (c Checks) Location() (*time.Location, error) {
 		name = "UTC"
 	}
 	return time.LoadLocation(name)
-}
-
-func parseClock(value, field string) (int, int, error) {
-	t, err := time.Parse("15:04", value)
-	if err != nil {
-		return 0, 0, fmt.Errorf("%s must be HH:MM, for example 07:00", field)
-	}
-	return t.Hour(), t.Minute(), nil
 }
 
 // Load reads and validates a config file.
@@ -333,8 +343,8 @@ func (n Notify) validate(s Stats, certFile, keyFile, serverName string) error {
 	if err := n.validateSender(); err != nil {
 		return err
 	}
-	if _, _, err := n.Clock(); err != nil {
-		return err
+	if _, err := n.Clocks(); err != nil {
+		return fmt.Errorf("notify.send_at: %w", err)
 	}
 	if n.ForeignStatsAddr != "" {
 		if certFile == "" || keyFile == "" {
@@ -358,8 +368,8 @@ func (c Checks) validate(n Notify) error {
 	if len(days) == 0 {
 		return errors.New(`checks.send_days needs at least one day, such as ["friday"]`)
 	}
-	if _, _, err := c.ClockAt(); err != nil {
-		return err
+	if _, err := c.Clocks(); err != nil {
+		return fmt.Errorf("checks.send_at: %w", err)
 	}
 	if _, err := c.Location(); err != nil {
 		return fmt.Errorf("checks.timezone: %w", err)

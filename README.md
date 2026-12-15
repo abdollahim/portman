@@ -85,6 +85,8 @@ Each group becomes a section of the report. Addresses must be valid IPv4 or IPv6
 
 The schedule is set in the `checks` section of `client.json`. Days are English names, and `send_at` is `HH:MM` in `checks.timezone`.
 
+To check more than once a day, list the times in `send_at`. To check on more days, list them in `send_days`, for example all seven English day names. Each run sends one report.
+
 Run one check now, as the service user:
 
 ```bash
@@ -152,11 +154,11 @@ JSON numbers must not have leading zeros. Write `billing_day` as `1`, not `01`.
 | `notify.api_base` | client | Bot API base. Default follows `provider` |
 | `notify.bot_token` | client | Bot token |
 | `notify.chat_id` | client | Chat to send to. Quote it, even if it's a number |
-| `notify.send_at` | client | Traffic report send time, `HH:MM`, in `stats.timezone` |
+| `notify.send_at` | client | Traffic report time or times, `HH:MM` in `stats.timezone`. One string, or a list such as `["08:00", "23:55"]` |
 | `notify.foreign_stats_addr` | client | Foreign stats endpoint, for example `bridge.example.com:8444` |
 | `checks.enabled` | client | Run connectivity checks and send the result on the scheduled days |
 | `checks.send_days` | client | Days to send, in English, for example `["friday"]` |
-| `checks.send_at` | client | Time to send, `HH:MM`, in `checks.timezone` |
+| `checks.send_at` | client | Connectivity check time or times, `HH:MM` in `checks.timezone`. One string, or a list such as `["07:00", "19:00"]` |
 | `checks.timezone` | client | Time zone for the schedule, for example `Asia/Tehran`. Default `UTC` |
 | `checks.targets_file` | client | JSON file with the groups and IP addresses to check |
 
