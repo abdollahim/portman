@@ -801,6 +801,8 @@ sudo mv /var/lib/portman/state.json /var/lib/portman/state.json.old
 sudo systemctl start portman-client
 ```
 
+For checking a running setup step by step, see [DIAGNOSTICS.md](DIAGNOSTICS.md).
+
 ### File permissions
 
 Each file in `/etc/portman` must be readable by the `portman` group, because the service runs as `portman`. Configs and keys hold tokens and private data, so they're `0640`. Public certificates are `0644`.
