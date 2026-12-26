@@ -22,21 +22,9 @@ This file lists planned work. Each item becomes a release when it's finished, te
 - **0.7.6**: Connectivity checks include a bridge TLS handshake probe.
 - **0.7.7**: Handshake probe reports the stage where it stopped, with byte counts, timing, and error category.
 - **0.7.8**: `-check-config` validates a config and reports every problem without starting the service.
+- **0.8.0**: Per-device accounting from the VLESS header. The client labels each tunnel connection by its UUID, and the report shows each device under its bridge group.
 
 ## Next
-
-### 0.8.0: Per-category accounting
-
-Problem: the report shows totals for the whole bridge, not for each device or group.
-
-Planned:
-- Each device or group gets its own bridge UUID and its own outbound in the inside 3X-UI.
-- The client reads the VLESS header at the start of each tunnel connection (the version byte and the 16-byte UUID), looks the UUID up in `stats.categories`, and counts the bytes under that label. Connections with an unknown UUID go into an `unknown` bucket.
-- Raw UUIDs never appear in logs or reports. Only labels do.
-- The report shows per-category totals for the day and the billing cycle, on each server that counts them.
-- Tests: header parsing, unknown UUID handling, and a check that logs contain labels, not UUIDs.
-
-This is the first version where Portman reads a protocol header, so the README's "byte pipe" description will need to change.
 
 ### 0.9.0: Release trust and operations
 

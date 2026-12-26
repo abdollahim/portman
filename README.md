@@ -2,11 +2,11 @@
 
 A small TLS tunnel that forwards TCP traffic between two servers. It offers optional mutual TLS, per-day traffic accounting on both servers, a daily traffic report, and scheduled connectivity checks, all sent to a Bale or Telegram bot.
 
-Portman does not parse the traffic. It is a byte pipe, so the backend on the far side must accept exactly what the near side sends. For example, a VLESS outbound on the inside server needs a VLESS inbound on the foreign server, with the same client ID.
+Portman is a byte pipe with one exception: the client reads the first 17 bytes of each tunnel connection, the VLESS version and UUID, to label the traffic per device. Those bytes are then forwarded unchanged, so the server and the backend see the same stream they would without labels.
 
 ## Status
 
-Experimental (v0.7.1). Tested end to end with one inside server and one foreign server carrying real traffic. Not tested with multiple clients or under production load.
+Experimental (v0.8.0). Tested end to end with one inside server and one foreign server carrying real traffic. Per-device labels are read by the client only. Not tested under production load.
 
 ## Versioning
 
@@ -46,6 +46,8 @@ Both servers run the same binary, `/usr/local/bin/portman`, as the unprivileged 
 | 10000/tcp | foreign | 3X-UI bridge inbound | localhost only |
 | 20001/tcp | inside | Local entry from 3X-UI | localhost only |
 | 443/tcp (outbound) | inside | Bot API calls and connectivity check targets | none (outbound) |
+
+The client reads the VLESS header only to choose a label for the connection. It never changes the bytes. Labels, not UUIDs, appear in reports and logs.
 
 ## Requirements
 
@@ -129,6 +131,34 @@ cd / && sudo -u portman /usr/local/bin/portman -config /etc/portman/client.json 
 
 Limits: sampling runs every `sample_interval`, so an abrupt stop can lose up to one interval of counts. If the inside server is off at `send_at`, that day's report is not sent.
 
+## Per-device accounting
+
+Each device gets its own bridge UUID and its own outbound in the inside 3X-UI, so the UUID on a connection identifies the device. The client maps that UUID to a label through `stats.categories`:
+
+```json
+    "categories": {
+      "groups": [
+        {
+          "name": "bridge",
+          "devices": [
+            { "uuid": "DEVICE-1-UUID", "label": "phone", "client": "Xray v25" },
+            { "uuid": "DEVICE-2-UUID", "label": "laptop", "client": "Xray v25" }
+          ]
+        }
+      ],
+      "unknown_label": "unknown"
+    }
+```
+
+- `uuid`: the bridge UUID of that device's outbound. Each UUID and each label must be unique.
+- `label`: the name shown in reports and logs.
+- `client`: optional note you enter, such as the Xray version you observed on that device. Portman cannot read it from the traffic.
+- `unknown_label`: the label for connections whose UUID is not listed. Defaults to `unknown`.
+
+The daily report lists each device's traffic under its group. Devices with no traffic are shown as zero.
+
+Only the inside server (the client) reads labels, so `stats.categories` is refused on the foreign server.
+
 ### Bridge handshake line
 
 Each connectivity report ends with one line about the bridge's TLS handshake. It reports where the attempt stopped:
@@ -170,6 +200,7 @@ JSON numbers must not have leading zeros. Write `billing_day` as `1`, not `01`.
 | `stats.count_mode` | both | `sum` (received + sent) or `max` (the larger of the two). Match your provider's billing |
 | `stats.sample_interval` | both | How often counters are read, for example `1m` (minimum `10s`) |
 | `stats.listen_addr` | server | Stats endpoint address, for example `:8444`. Requires `client_ca_file` |
+| `stats.categories` | client | Device UUIDs and labels, grouped under a bridge. Needs `stats.enabled`. See Per-device accounting |
 | `notify.enabled` | client | Send the daily traffic report |
 | `notify.provider` | client | `bale` (default) or `telegram`. Sets the default bot API host. Both use the same message API |
 | `notify.api_base` | client | Bot API base. Default follows `provider` |
@@ -897,7 +928,7 @@ Report security problems privately to the maintainer, not in a public issue.
 
 ### Limitations
 
-- Portman has no protocol awareness. The protocol and identity must match on both sides.
+- Portman reads the VLESS header on the client side only, to label connections. It does not parse the rest of the protocol. The protocol and identity must still match on both sides.
 - One listener per process. A server handles one bridge port.
 - Counters are sampled every `sample_interval`. If the service stops abruptly, up to one interval of counts can be lost.
 - The traffic report is sent only if the inside server is running at `send_at`. Missed reports are not sent later.

@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
+### Added
+- Per-device accounting. The client reads the VLESS request header (version byte and 16-byte UUID) at the start of each tunnel connection, maps the UUID to a label through `stats.categories`, and counts that connection's bytes under the label. Bytes are forwarded unchanged.
+- `stats.categories` config: groups of devices, each with a UUID, a label, and an optional `client` note. Unknown UUIDs go to `unknown_label`.
+- The daily report lists each device's traffic for today, under its group, with its client note.
+- Labels, not UUIDs, appear in logs and reports.
+
+### Notes
+- Portman now reads the first 17 bytes of each tunnel connection. It is no longer protocol-neutral on the client side.
+
 ## [0.7.9] - 2026-12-26
 
 ### Added

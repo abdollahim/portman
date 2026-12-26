@@ -25,23 +25,34 @@ type Recorder interface {
 	AddConn()
 	AddUp(n int64)
 	AddDown(n int64)
+	AddLabel(label string, up, down int64)
 }
 
 // Discard ignores everything. It is the default when stats are off.
 type Discard struct{}
 
-func (Discard) AddConn()      {}
-func (Discard) AddUp(int64)   {}
-func (Discard) AddDown(int64) {}
+func (Discard) AddConn()                      {}
+func (Discard) AddUp(int64)                   {}
+func (Discard) AddDown(int64)                 {}
+func (Discard) AddLabel(string, int64, int64) {}
 
 // Day holds one day's totals. Bridge fields count tunnel traffic. NIC fields
-// count everything the network interface sent and received.
+// count everything the network interface sent and received. Labels hold the
+// per-device share of the bridge traffic, keyed by label.
 type Day struct {
-	BridgeConns int64 `json:"bridge_conns"`
-	BridgeUp    int64 `json:"bridge_up"`
-	BridgeDown  int64 `json:"bridge_down"`
-	NICRx       int64 `json:"nic_rx"`
-	NICTx       int64 `json:"nic_tx"`
+	BridgeConns int64            `json:"bridge_conns"`
+	BridgeUp    int64            `json:"bridge_up"`
+	BridgeDown  int64            `json:"bridge_down"`
+	NICRx       int64            `json:"nic_rx"`
+	NICTx       int64            `json:"nic_tx"`
+	Labels      map[string]Label `json:"labels,omitempty"`
+}
+
+// Label is one device's bridge traffic for a day.
+type Label struct {
+	Conns int64 `json:"conns"`
+	Up    int64 `json:"up"`
+	Down  int64 `json:"down"`
 }
 
 func (d *Day) add(o Day) {
@@ -50,6 +61,16 @@ func (d *Day) add(o Day) {
 	d.BridgeDown += o.BridgeDown
 	d.NICRx += o.NICRx
 	d.NICTx += o.NICTx
+	for name, l := range o.Labels {
+		if d.Labels == nil {
+			d.Labels = map[string]Label{}
+		}
+		cur := d.Labels[name]
+		cur.Conns += l.Conns
+		cur.Up += l.Up
+		cur.Down += l.Down
+		d.Labels[name] = cur
+	}
 }
 
 // Billable returns the bytes counted against a monthly limit.
@@ -64,7 +85,7 @@ func (d Day) Billable(mode string) int64 {
 	return d.NICRx + d.NICTx
 }
 
-// Snapshot holds what a report needs: today, yesterday, and month to date.
+// Snapshot holds what a report needs: today, yesterday, and the billing cycle.
 type Snapshot struct {
 	Date       string `json:"date"`
 	Interface  string `json:"interface"`
@@ -152,6 +173,20 @@ func (s *Store) AddUp(n int64) { s.add(func(d *Day) { d.BridgeUp += n }) }
 
 // AddDown counts n bytes received from the far side.
 func (s *Store) AddDown(n int64) { s.add(func(d *Day) { d.BridgeDown += n }) }
+
+// AddLabel counts one connection's bytes under a device label for today.
+func (s *Store) AddLabel(label string, up, down int64) {
+	s.add(func(d *Day) {
+		if d.Labels == nil {
+			d.Labels = map[string]Label{}
+		}
+		l := d.Labels[label]
+		l.Conns++
+		l.Up += up
+		l.Down += down
+		d.Labels[label] = l
+	})
+}
 
 // Sample reads the interface counters and adds the change since the last sample
 // to now's day. If the counters went down (a reboot), the new value is counted from zero.
@@ -252,38 +287,6 @@ func (s *Store) Snapshot(now time.Time) Snapshot {
 	return snap
 }
 
-// parseNetDev returns the received and sent byte counters for iface.
-func parseNetDev(data []byte, iface string) (uint64, uint64, error) {
-	for _, line := range strings.Split(string(data), "\n") {
-		name, rest, ok := strings.Cut(line, ":")
-		if !ok || strings.TrimSpace(name) != iface {
-			continue
-		}
-		f := strings.Fields(rest)
-		if len(f) < 9 {
-			return 0, 0, fmt.Errorf("unexpected /proc/net/dev line for %s", iface)
-		}
-		rx, err := strconv.ParseUint(f[0], 10, 64)
-		if err != nil {
-			return 0, 0, err
-		}
-		tx, err := strconv.ParseUint(f[8], 10, 64)
-		if err != nil {
-			return 0, 0, err
-		}
-		return rx, tx, nil
-	}
-	return 0, 0, fmt.Errorf("interface %q not found in /proc/net/dev", iface)
-}
-
-func readProcNetDev(iface string) (uint64, uint64, error) {
-	data, err := os.ReadFile("/proc/net/dev")
-	if err != nil {
-		return 0, 0, fmt.Errorf("read /proc/net/dev (Linux only): %w", err)
-	}
-	return parseNetDev(data, iface)
-}
-
 // SetBillingDay sets the day of the month when a new billing cycle starts (1 to 31).
 // Zero or an out-of-range value falls back to 1.
 func (s *Store) SetBillingDay(day int) {
@@ -327,4 +330,36 @@ func cycleDay(firstOfMonth time.Time, billingDay int, loc *time.Location) time.T
 		d = last
 	}
 	return time.Date(y, m, d, 0, 0, 0, 0, loc)
+}
+
+// parseNetDev returns the received and sent byte counters for iface.
+func parseNetDev(data []byte, iface string) (uint64, uint64, error) {
+	for _, line := range strings.Split(string(data), "\n") {
+		name, rest, ok := strings.Cut(line, ":")
+		if !ok || strings.TrimSpace(name) != iface {
+			continue
+		}
+		f := strings.Fields(rest)
+		if len(f) < 9 {
+			return 0, 0, fmt.Errorf("unexpected /proc/net/dev line for %s", iface)
+		}
+		rx, err := strconv.ParseUint(f[0], 10, 64)
+		if err != nil {
+			return 0, 0, err
+		}
+		tx, err := strconv.ParseUint(f[8], 10, 64)
+		if err != nil {
+			return 0, 0, err
+		}
+		return rx, tx, nil
+	}
+	return 0, 0, fmt.Errorf("interface %q not found in /proc/net/dev", iface)
+}
+
+func readProcNetDev(iface string) (uint64, uint64, error) {
+	data, err := os.ReadFile("/proc/net/dev")
+	if err != nil {
+		return 0, 0, fmt.Errorf("read /proc/net/dev (Linux only): %w", err)
+	}
+	return parseNetDev(data, iface)
 }

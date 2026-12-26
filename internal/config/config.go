@@ -52,16 +52,38 @@ func (t *Times) UnmarshalJSON(data []byte) error {
 
 // Stats controls traffic counting. Either server can enable it.
 type Stats struct {
-	Enabled        bool    `json:"enabled"`
-	Label          string  `json:"label,omitempty"`
-	StatePath      string  `json:"state_path,omitempty"`
-	Interface      string  `json:"interface,omitempty"`
-	Timezone       string  `json:"timezone,omitempty"`
-	BillingDay     int     `json:"billing_day,omitempty"`
-	MonthlyLimitGB float64 `json:"monthly_limit_gb,omitempty"`
-	CountMode      string  `json:"count_mode,omitempty"`
-	SampleInterval string  `json:"sample_interval,omitempty"`
-	ListenAddr     string  `json:"listen_addr,omitempty"`
+	Enabled        bool        `json:"enabled"`
+	Label          string      `json:"label,omitempty"`
+	StatePath      string      `json:"state_path,omitempty"`
+	Interface      string      `json:"interface,omitempty"`
+	Timezone       string      `json:"timezone,omitempty"`
+	BillingDay     int         `json:"billing_day,omitempty"`
+	MonthlyLimitGB float64     `json:"monthly_limit_gb,omitempty"`
+	CountMode      string      `json:"count_mode,omitempty"`
+	SampleInterval string      `json:"sample_interval,omitempty"`
+	ListenAddr     string      `json:"listen_addr,omitempty"`
+	Categories     *Categories `json:"categories,omitempty"`
+}
+
+// Categories maps device VLESS UUIDs to labels, grouped under a bridge.
+// Only the client server reads the VLESS header, so this is used there.
+type Categories struct {
+	Groups       []Group `json:"groups"`
+	UnknownLabel string  `json:"unknown_label,omitempty"`
+}
+
+// Group is one bridge and the devices behind it.
+type Group struct {
+	Name    string   `json:"name"`
+	Devices []Device `json:"devices"`
+}
+
+// Device is one client UUID. Client is optional: the Xray version you observed on it,
+// shown in the report. Portman cannot read it from the traffic.
+type Device struct {
+	UUID   string `json:"uuid"`
+	Label  string `json:"label"`
+	Client string `json:"client,omitempty"`
 }
 
 // Notify controls the traffic report. It runs on the inside (client) server only.
@@ -145,6 +167,14 @@ func (s Stats) Mode() string {
 		return "max"
 	}
 	return "sum"
+}
+
+// Unknown returns the label for connections whose UUID is not listed.
+func (c Categories) Unknown() string {
+	if c.UnknownLabel == "" {
+		return "unknown"
+	}
+	return c.UnknownLabel
 }
 
 // BaleBase returns the bot API base URL without a trailing slash.
@@ -248,6 +278,9 @@ func (c Config) Validate() error {
 		if c.Notify.Enabled {
 			return errors.New("notify is for the inside (client) server only")
 		}
+		if c.Stats.Categories != nil {
+			return errors.New("stats.categories is for the inside (client) server only")
+		}
 		return c.Stats.validate(true, c.ClientCAFile)
 	}
 
@@ -261,6 +294,9 @@ func (c Config) Validate() error {
 		return errors.New("client_cert_file and client_key_file must be set together")
 	}
 	if err := c.Stats.validate(false, ""); err != nil {
+		return err
+	}
+	if err := c.Stats.Categories.validate(c.Stats); err != nil {
 		return err
 	}
 	if err := c.Notify.validate(c.Stats, c.ClientCertFile, c.ClientKeyFile, c.ServerName); err != nil {
@@ -312,6 +348,62 @@ func (s Stats) validate(server bool, clientCA string) error {
 		}
 	}
 	return nil
+}
+
+// validate checks the category map: every UUID is a valid VLESS UUID, and no UUID
+// or label appears twice, so each connection maps to exactly one label.
+func (c *Categories) validate(s Stats) error {
+	if c == nil {
+		return nil
+	}
+	if !s.Enabled {
+		return errors.New("stats.categories needs stats.enabled = true")
+	}
+	seenUUID := map[string]bool{}
+	seenLabel := map[string]bool{}
+	for _, g := range c.Groups {
+		if strings.TrimSpace(g.Name) == "" {
+			return errors.New("every group in stats.categories needs a name")
+		}
+		for _, d := range g.Devices {
+			u := strings.ToLower(strings.TrimSpace(d.UUID))
+			if !validUUID(u) {
+				return fmt.Errorf("stats.categories: %q is not a UUID", d.UUID)
+			}
+			if strings.TrimSpace(d.Label) == "" {
+				return fmt.Errorf("stats.categories: device %s needs a label", u)
+			}
+			if seenUUID[u] {
+				return fmt.Errorf("stats.categories: UUID %s is listed twice", u)
+			}
+			if seenLabel[d.Label] {
+				return fmt.Errorf("stats.categories: label %q is used twice", d.Label)
+			}
+			seenUUID[u] = true
+			seenLabel[d.Label] = true
+		}
+	}
+	return nil
+}
+
+// validUUID reports whether s is in the 8-4-4-4-12 hex form.
+func validUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, r := range s {
+		switch i {
+		case 8, 13, 18, 23:
+			if r != '-' {
+				return false
+			}
+		default:
+			if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // validateSender checks the bot settings shared by the traffic report and the checks.

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -29,6 +30,14 @@ type Payload struct {
 	LimitGB   float64        `json:"monthly_limit_gb"`
 	CountMode string         `json:"count_mode"`
 	Snapshot  stats.Snapshot `json:"snapshot"`
+	Devices   []DeviceInfo   `json:"devices,omitempty"`
+}
+
+// DeviceInfo describes one device label for the report: its group and its client note.
+type DeviceInfo struct {
+	Group  string `json:"group"`
+	Label  string `json:"label"`
+	Client string `json:"client,omitempty"`
 }
 
 // LocalPayload samples this server's interface and returns its numbers.
@@ -43,7 +52,23 @@ func LocalPayload(cfg config.Config, store *stats.Store, now time.Time, version 
 		LimitGB:   cfg.Stats.MonthlyLimitGB,
 		CountMode: cfg.Stats.Mode(),
 		Snapshot:  store.Snapshot(now),
+		Devices:   devicesOf(cfg),
 	}
+}
+
+// devicesOf lists the configured devices, so the report can show each label's
+// group and client note in a stable order.
+func devicesOf(cfg config.Config) []DeviceInfo {
+	if cfg.Stats.Categories == nil {
+		return nil
+	}
+	var out []DeviceInfo
+	for _, g := range cfg.Stats.Categories.Groups {
+		for _, d := range g.Devices {
+			out = append(out, DeviceInfo{Group: g.Name, Label: d.Label, Client: d.Client})
+		}
+	}
+	return out
 }
 
 // ServeStats answers GET /stats over TLS on ln. tlsCfg must require client certificates.
@@ -107,9 +132,8 @@ func BuildMessage(stamp, zone string, local Payload, foreign *Payload, foreignEr
 	return b.String()
 }
 
-// writeSection prints one server: today, yesterday, and the billing cycle.
-// The total is the whole server (in + out). Bridge is portman's share, and
-// other is the rest: SSH, the panel, OS updates, and direct clients.
+// writeSection prints one server: today, yesterday, the billing cycle, and,
+// when devices are configured, each device label's share of the bridge.
 func writeSection(b *strings.Builder, p Payload) {
 	s := p.Snapshot
 	header := strings.ToUpper(p.Label)
@@ -128,6 +152,7 @@ func writeSection(b *strings.Builder, p Payload) {
 	} else {
 		fmt.Fprintf(b, "  Cycle from %s: %s (no limit)\n", s.CycleStart, fmtSize(used))
 	}
+	writeDevices(b, s.Today, p.Devices)
 }
 
 // writeDayLine prints one period on one line: the whole-server total,
@@ -141,6 +166,39 @@ func writeDayLine(b *strings.Builder, label string, d stats.Day) {
 	}
 	fmt.Fprintf(b, "  %s: %s (bridge %s, other %s)\n",
 		label, fmtSize(server), fmtSize(bridge), fmtSize(other))
+}
+
+// writeDevices prints today's per-device bridge traffic. Devices with no traffic
+// are listed as zero, so the report shows every configured device.
+func writeDevices(b *strings.Builder, d stats.Day, devices []DeviceInfo) {
+	if len(devices) == 0 && len(d.Labels) == 0 {
+		return
+	}
+	fmt.Fprintf(b, "  Devices today:\n")
+	seen := map[string]bool{}
+	for _, dev := range devices {
+		seen[dev.Label] = true
+		l := d.Labels[dev.Label]
+		name := dev.Label
+		if dev.Group != "" {
+			name = dev.Group + " / " + dev.Label
+		}
+		if dev.Client != "" {
+			name += " (" + dev.Client + ")"
+		}
+		fmt.Fprintf(b, "    %s: %s\n", name, fmtSize(l.Up+l.Down))
+	}
+	var extra []string
+	for name := range d.Labels {
+		if !seen[name] {
+			extra = append(extra, name)
+		}
+	}
+	sort.Strings(extra)
+	for _, name := range extra {
+		l := d.Labels[name]
+		fmt.Fprintf(b, "    %s: %s\n", name, fmtSize(l.Up+l.Down))
+	}
 }
 
 // fmtSize shows GiB from 1 GiB up, and smaller values in MiB or KiB.

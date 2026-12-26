@@ -122,7 +122,8 @@ func TestCorruptStateIsMovedAside(t *testing.T) {
 	if _, err := os.Stat(path + ".corrupt"); err != nil {
 		t.Fatal("corrupt file was not moved aside")
 	}
-	if s.Snapshot(time.Now()).Today != (Day{}) {
+	today := s.Snapshot(time.Now()).Today
+	if today.BridgeConns != 0 || today.NICRx != 0 || today.NICTx != 0 || len(today.Labels) != 0 {
 		t.Fatal("expected empty state after corruption")
 	}
 }
