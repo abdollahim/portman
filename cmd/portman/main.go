@@ -33,11 +33,31 @@ func versionString() string {
 
 func main() {
 	configPath := flag.String("config", "config.json", "path to config file")
+	checkConfig := flag.Bool("check-config", false, "validate the config file, print every problem, and exit")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	showVersionShort := flag.Bool("v", false, "print version and exit (same as -version)")
 	reportNow := flag.Bool("report-now", false, "send one traffic report now and exit (inside server)")
 	checksNow := flag.Bool("checks-now", false, "run the connectivity check now, send it, and exit (inside server)")
 	flag.Parse()
+
+	if *checkConfig {
+		problems := config.Check(*configPath)
+		if len(problems) == 0 {
+			fmt.Println("config OK")
+			return
+		}
+		errs := 0
+		for _, p := range problems {
+			fmt.Printf("%s: %s\n", strings.ToUpper(p.Level), p.Message)
+			if p.Level == "error" {
+				errs++
+			}
+		}
+		if errs > 0 {
+			os.Exit(1)
+		}
+		return
+	}
 
 	if *showVersion || *showVersionShort {
 		fmt.Println(versionString())
