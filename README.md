@@ -66,6 +66,14 @@ go test ./...
 
 `release.ps1` (Windows PowerShell) runs `go vet`, a format check, and `go test`, then builds Linux and Windows binaries with the version and commit embedded, and writes SHA-256 checksums to `dist/`.
 
+### Check a config before restarting
+
+```bash
+sudo -u portman /usr/local/bin/portman -config /etc/portman/server.json -check-config
+```
+
+It prints each error and warning and exits with status 1 if there is an error. It never starts a listener, so it's safe to run while the service is up.
+
 ## Connectivity checks
 
 The inside server can check a list of IP addresses on a schedule and send the result to the same bot as the traffic report. For each address it sends one ping and one DNS query over UDP. The status is `OK` when both answer, `PARTIAL` when one does, and `DOWN` when neither does.

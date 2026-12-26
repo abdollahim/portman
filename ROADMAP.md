@@ -21,6 +21,7 @@ This file lists planned work. Each item becomes a release when it's finished, te
 - **0.7.5**: `send_at` accepts a list of times for the traffic report and connectivity checks.
 - **0.7.6**: Connectivity checks include a bridge TLS handshake probe.
 - **0.7.7**: Handshake probe reports the stage where it stopped, with byte counts, timing, and error category.
+- **0.7.8**: `-check-config` validates a config and reports every problem without starting the service.
 
 ## Next
 
@@ -41,7 +42,6 @@ This is the first version where Portman reads a protocol header, so the README's
 
 Planned:
 - Signed release files (for example with `cosign` or `minisign`), with verification steps in the README.
-- A `-check-config` flag that validates a config and reports problems without starting the service.
 - Clearer startup messages for the most common mistakes (wrong port, certificate name mismatch, unreadable key).
 
 ### 0.10.0: Connection reuse

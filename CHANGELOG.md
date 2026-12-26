@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-26
+
+### Added
+- `-check-config` flag: validates a config file, prints every problem (errors and warnings), and exits without starting the service. It reports JSON syntax errors, leading-zero numbers, listen addresses below port 1024 (which the service user cannot bind), and two listeners on the same port.
+
 ## [0.7.7] - 2026-12-16
 
 ### Changed
