@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-26
+
+### Added
+- Release notes now come from the changelog, and the publish script (`scripts/publish.ps1`) builds, checks, and publishes each version. The release title includes the project name.
+
+### Changed
+- `release.ps1` is replaced by `scripts/publish.ps1`. The test gate runs inside the publish script for each tag.
+
 ## [0.7.8] - 2026-12-26
 
 ### Added
