@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-26
+
+### Added
+- `stats.categories.enabled` switch (off by default). When off, the client reads no VLESS header and behaves exactly as before 0.8.0.
+
+### Fixed
+- Config validation tests for categories now run with the block enabled, so the checks they describe are the ones that run.
+
 ## [0.8.1] - 2026-12-26
 
 ### Added
