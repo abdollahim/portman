@@ -64,7 +64,7 @@ go build -o dist/portman ./cmd/portman
 go test ./...
 ```
 
-`release.ps1` (Windows PowerShell) runs `go vet`, a format check, and `go test`, then builds Linux and Windows binaries with the version and commit embedded, and writes SHA-256 checksums to `dist/`.
+`scripts/publish.ps1` (Windows PowerShell) runs `go vet`, a format check, and `go test` for each version tag, builds the Linux and Windows binaries with the version and commit embedded, and publishes the GitHub release with its notes and SHA-256 table. Run `.\scripts\publish.ps1 -Tag vX.Y.Z` after tagging.
 
 ### Check a config before restarting
 

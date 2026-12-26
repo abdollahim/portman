@@ -114,7 +114,7 @@ foreach ($tag in $targets) {
         if ($published -notcontains $tag) { Write-Host "no release for $tag, skipped"; continue }
         $text = New-ReleaseNotes $tag $commit $built $body (Get-ReleaseDigestRows $tag)
         $file = Save-Notes $tag $text
-        gh release edit $tag --repo $repo --notes-file $file
+        gh release edit $tag --repo $repo --title "portman $tag" --notes-file $file
         Write-Host "notes updated: $tag"
         continue
     }
@@ -150,11 +150,11 @@ foreach ($tag in $targets) {
         $assets = @($win, $linux)
         $text = New-ReleaseNotes $tag $commit $built $body (Get-ChecksumRows $assets)
         $file = Save-Notes $tag $text
-        gh release create $tag --repo $repo --title $tag --notes-file $file @assets
+        gh release create $tag --repo $repo --title "portman $tag" --notes-file $file @assets
     } else {
         Write-Host "build failed for $tag, creating notes-only release"
         $text = New-ReleaseNotes $tag $commit $built $body @()
         $file = Save-Notes $tag $text
-        gh release create $tag --repo $repo --title $tag --notes-file $file
+        gh release create $tag --repo $repo --title "portman $tag" --notes-file $file
     }
 }
