@@ -4,6 +4,8 @@ A small TLS tunnel that forwards TCP traffic between two servers. It offers opti
 
 Portman is a byte pipe with one exception: the client reads the first 17 bytes of each tunnel connection, the VLESS version and UUID, to label the traffic per device. Those bytes are then forwarded unchanged, so the server and the backend see the same stream they would without labels.
 
+This feature is optional and off by default. It's for setups that run one bridge outbound per device, so each device's traffic can be named in the report. If you run a single bridge for all your traffic, leave it off: the report works as before, and you don't need to change anything.
+
 ## Status
 
 Experimental (v0.8.0). Tested end to end with one inside server and one foreign server carrying real traffic. Per-device labels are read by the client only. Not tested under production load.

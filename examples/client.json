@@ -18,7 +18,21 @@
     "billing_day": 27,
     "monthly_limit_gb": 100,
     "count_mode": "sum",
-    "sample_interval": "1m"
+    "sample_interval": "1m",
+    "categories": {
+      "enabled": false,
+      "groups": [
+        {
+          "name": "bridge",
+          "devices": [
+            { "uuid": "PHONE-BRIDGE-UUID", "label": "phone" },
+            { "uuid": "LAPTOP-BRIDGE-UUID", "label": "laptop" },
+            { "uuid": "ORIGINAL-BRIDGE-UUID", "label": "other" }
+          ]
+        }
+      ],
+      "unknown_label": "unknown"
+    }
   },
   "notify": {
     "enabled": true,
