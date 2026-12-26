@@ -32,3 +32,19 @@ func TestCategoriesValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestDisabledCategoriesAreIgnored(t *testing.T) {
+	stats := Stats{Enabled: true, Label: "inside", StatePath: "s.json", Interface: "eth0"}
+	bad := &Categories{Enabled: false, Groups: []Group{{Name: "b", Devices: []Device{{UUID: "nope"}}}}}
+	if err := bad.validate(stats); err != nil {
+		t.Fatalf("disabled categories must not be validated: %v", err)
+	}
+}
+
+func TestEnabledCategoriesNeedGroups(t *testing.T) {
+	stats := Stats{Enabled: true, Label: "inside", StatePath: "s.json", Interface: "eth0"}
+	c := &Categories{Enabled: true}
+	if err := c.validate(stats); err == nil {
+		t.Fatal("enabled categories with no groups must be rejected")
+	}
+}

@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-26
+
+### Added
+- `stats.categories.enabled` switch (off by default). When off, the client reads no VLESS header, so behavior matches 0.7.x.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

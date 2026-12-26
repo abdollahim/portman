@@ -16,7 +16,7 @@ type labelMap struct {
 }
 
 func newLabelMap(c *config.Categories) *labelMap {
-	if c == nil {
+	if c == nil || !c.Enabled {
 		return nil
 	}
 	m := &labelMap{labels: map[string]string{}, unknown: c.Unknown()}

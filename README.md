@@ -133,6 +133,7 @@ Limits: sampling runs every `sample_interval`, so an abrupt stop can lose up to 
 
 ## Per-device accounting
 
+Set enabled to false (or remove the block) to run without labels, which behaves exactly like 0.7.x.
 Each device gets its own bridge UUID and its own outbound in the inside 3X-UI, so the UUID on a connection identifies the device. The client maps that UUID to a label through `stats.categories`:
 
 ```json
@@ -200,7 +201,7 @@ JSON numbers must not have leading zeros. Write `billing_day` as `1`, not `01`.
 | `stats.count_mode` | both | `sum` (received + sent) or `max` (the larger of the two). Match your provider's billing |
 | `stats.sample_interval` | both | How often counters are read, for example `1m` (minimum `10s`) |
 | `stats.listen_addr` | server | Stats endpoint address, for example `:8444`. Requires `client_ca_file` |
-| `stats.categories` | client | Device UUIDs and labels, grouped under a bridge. Needs `stats.enabled`. See Per-device accounting |
+| `stats.categories` | client | Device labels per UUID. enabled turns it on; off by default. |
 | `notify.enabled` | client | Send the daily traffic report |
 | `notify.provider` | client | `bale` (default) or `telegram`. Sets the default bot API host. Both use the same message API |
 | `notify.api_base` | client | Bot API base. Default follows `provider` |

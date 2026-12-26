@@ -59,7 +59,7 @@ func LocalPayload(cfg config.Config, store *stats.Store, now time.Time, version 
 // devicesOf lists the configured devices, so the report can show each label's
 // group and client note in a stable order.
 func devicesOf(cfg config.Config) []DeviceInfo {
-	if cfg.Stats.Categories == nil {
+	if cfg.Stats.Categories == nil || !cfg.Stats.Categories.Enabled {
 		return nil
 	}
 	var out []DeviceInfo

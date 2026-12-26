@@ -68,6 +68,7 @@ type Stats struct {
 // Categories maps device VLESS UUIDs to labels, grouped under a bridge.
 // Only the client server reads the VLESS header, so this is used there.
 type Categories struct {
+	Enabled      bool    `json:"enabled"`
 	Groups       []Group `json:"groups"`
 	UnknownLabel string  `json:"unknown_label,omitempty"`
 }
@@ -278,7 +279,7 @@ func (c Config) Validate() error {
 		if c.Notify.Enabled {
 			return errors.New("notify is for the inside (client) server only")
 		}
-		if c.Stats.Categories != nil {
+		if c.Stats.Categories != nil && c.Stats.Categories.Enabled {
 			return errors.New("stats.categories is for the inside (client) server only")
 		}
 		return c.Stats.validate(true, c.ClientCAFile)
@@ -350,14 +351,18 @@ func (s Stats) validate(server bool, clientCA string) error {
 	return nil
 }
 
-// validate checks the category map: every UUID is a valid VLESS UUID, and no UUID
-// or label appears twice, so each connection maps to exactly one label.
+// validate checks the category map. When disabled it is ignored entirely,
+// so a leftover block never changes behavior. When enabled, every UUID must be
+// valid, and no UUID or label may appear twice.
 func (c *Categories) validate(s Stats) error {
-	if c == nil {
+	if c == nil || !c.Enabled {
 		return nil
 	}
 	if !s.Enabled {
 		return errors.New("stats.categories needs stats.enabled = true")
+	}
+	if len(c.Groups) == 0 {
+		return errors.New("stats.categories is enabled but has no groups")
 	}
 	seenUUID := map[string]bool{}
 	seenLabel := map[string]bool{}
