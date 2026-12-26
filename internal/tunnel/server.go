@@ -13,7 +13,7 @@ import (
 func RunServer(cfg config.Config) {
 	tlsCfg, err := serverTLSConfig(cfg)
 	if err != nil {
-		log.Fatalf("TLS setup: %v", err)
+		log.Fatal(config.Hint(err))
 	}
 	if cfg.ClientCAFile != "" {
 		logging.Logf("info", "client certificates required (client_ca_file set)")
@@ -21,7 +21,7 @@ func RunServer(cfg config.Config) {
 
 	listener, err := tls.Listen("tcp", cfg.ListenAddr, tlsCfg)
 	if err != nil {
-		log.Fatalf("Server listener error on %s: %v", cfg.ListenAddr, err)
+		log.Fatal(config.Hint(err))
 	}
 	defer listener.Close()
 

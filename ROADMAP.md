@@ -23,14 +23,17 @@ This file lists planned work. Each item becomes a release when it's finished, te
 - **0.7.7**: Handshake probe reports the stage where it stopped, with byte counts, timing, and error category.
 - **0.7.8**: `-check-config` validates a config and reports every problem without starting the service.
 - **0.8.0**: Per-device accounting from the VLESS header. The client labels each tunnel connection by its UUID, and the report shows each device under its bridge group.
+- **0.8.1**: Per-device accounting is behind an `enabled` switch, off by default. When off, the client reads no VLESS header and behaves as in 0.7.x.
+- **0.8.2**: Fixed the categories validation tests so they run with the block enabled.
+- **0.9.0** (part 1): Startup errors name the fix, and readiness warnings flag files the `portman` user cannot read.
 
 ## Next
 
-### 0.9.0: Release trust and operations
+### 0.9.0 (part 2): Release trust
 
 Planned:
 - Signed release files (for example with `cosign` or `minisign`), with verification steps in the README.
-- Clearer startup messages for the most common mistakes (wrong port, certificate name mismatch, unreadable key).
+- The release page lists the verification command next to the checksum table.
 
 ### 0.10.0: Connection reuse
 

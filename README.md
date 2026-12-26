@@ -912,6 +912,8 @@ systemctl is-active portman-client
 | Config readable by other users | `ls -l /etc/portman/client.json` | Set mode `0640` (see File permissions). The config holds the bot token. |
 | `bridge TLS handshake ... FAILED at waiting for the server's reply` | Handshake request sent, no reply | The path is dropping the server's reply. See DIAGNOSTICS.md, section 4. |
 
+When the service fails to start, the journal's last line names the fix: for example a permission problem on a path, a port already in use, or a leading zero in a JSON number. Run `journalctl -u portman-client -n 20` first.
+
 ### Security
 
 Portman checks client identity with mutual TLS when `client_ca_file` is set, and the stats endpoint always requires it. Portman doesn't protect the 3X-UI panel, SSH, or the backend, so protect those yourself:

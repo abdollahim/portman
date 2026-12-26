@@ -49,7 +49,7 @@ func lower(s string) string {
 func RunClient(cfg config.Config) {
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
-		log.Fatalf("Client listener error on %s: %v", cfg.ListenAddr, err)
+		log.Fatal(config.Hint(err))
 	}
 	defer listener.Close()
 

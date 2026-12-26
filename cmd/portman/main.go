@@ -66,13 +66,13 @@ func main() {
 
 	cfg, err := config.Load(*configPath)
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal(config.Hint(err))
 	}
 
 	// New log files are created with 0640: readable by the owner and group only.
 	logFile, err := os.OpenFile(cfg.LogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o640)
 	if err != nil {
-		log.Fatalf("Failed to open log file: %v", err)
+		log.Fatal(config.Hint(err))
 	}
 	defer logFile.Close()
 
@@ -87,6 +87,10 @@ func main() {
 	}
 	logging.Logf("info", "starting portman %s (commit %s, built %s) in %s mode, log level %s",
 		version, commit, date, mode, strings.ToLower(cfg.LogLevel))
+
+	for _, h := range config.Hints(cfg, *configPath) {
+		logging.Logf("warn", "%s", h)
+	}
 
 	warnIfExposed(*configPath)
 	warnIfExposed(cfg.LogPath)
