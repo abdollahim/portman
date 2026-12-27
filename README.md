@@ -8,7 +8,7 @@ This feature is optional and off by default. It's for setups that run one bridge
 
 ## Status
 
-Experimental (v0.8.0). Tested end to end with one inside server and one foreign server carrying real traffic. Per-device labels are read by the client only. Not tested under production load.
+Experimental. Tested end to end with one inside server and one foreign server carrying real traffic. Per-device labels are read by the client only. Not tested under production load.
 
 ## Versioning
 
