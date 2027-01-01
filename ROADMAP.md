@@ -30,6 +30,22 @@ This file lists planned work. Each item becomes a release when it's finished, te
 
 ## Next
 
+### 0.11.0: Decide the pool default from measurements
+
+Problem: the pool is off by default, and we don't yet know whether it helps on the real path.
+
+Planned:
+- Run the pool-off and pool-on measurements on the real bridge and record the numbers in the changelog.
+- If the pool clearly reduces first-request time, set `pool.enabled` to `true` in `examples/client.json`. Otherwise keep it off and note the result.
+
+### 0.12.0: Ping-only checks per group
+
+Problem: resolvers that refuse outside DNS queries show as `PARTIAL`, even when the host is up.
+
+Planned:
+- A group can set `"dns": false` in the targets file, so its addresses are checked with ping only.
+- The report status reflects the checks the group actually runs.
+
 ## Later
 
 - Ping-only checks per group, so resolvers that refuse outside DNS queries don't show as `PARTIAL`.

@@ -8,7 +8,7 @@ This feature is optional and off by default. It's for setups that run one bridge
 
 ## Status
 
-Experimental. Tested end to end with one inside server and one foreign server carrying real traffic. Per-device labels are read by the client only. Not tested under production load.
+Experimental (v0.10.0). Tested end to end with one inside server and one foreign server carrying real traffic. Per-device labels are read by the client only, and the connection pool is off by default. Not tested under production load.
 
 ## Versioning
 
@@ -115,6 +115,25 @@ Each address shows one status:
 
 The last line counts successes across all addresses: `ping ok: 20/21` means 20 of 21 addresses answered a ping, and `DNS ok: 16/21` means 16 answered the DNS query.
 
+## Connection pool
+
+By default, each new local connection opens its own TLS connection to the bridge, which costs one handshake before the first byte moves. With `pool.enabled`, the client keeps a few warm TLS connections ready, and a new local connection takes one of them, so the handshake has already happened in the background.
+
+```json
+  "pool": {
+    "enabled": true,
+    "size": 4,
+    "idle_timeout": "60s"
+  }
+```
+
+- **Warm connections are created only when the inside server is in use.** A client that sits idle holds no bridge connections. Unused connections close after `idle_timeout`.
+- **Each warm connection serves one local connection, then closes.** The wire protocol and the server are unchanged, so the pool works with any server version that runs the same bridge.
+- **A warm connection that has gone stale is discarded,** and the client dials a fresh one, so a stale socket is never handed to a request.
+- **The trade-off:** the first request after a quiet period still pays one handshake, because the pool has emptied.
+
+The pool changes timing only, not the traffic. It's off by default until measurements on the real path show it helps. Check its effect with the `dial took` lines in the client log.
+
 ## Traffic stats and daily report
 
 Each server counts traffic per day in its own timezone and billing cycle, and saves the totals to `stats.state_path`. Every figure in the report falls into one of three groups:
@@ -187,6 +206,9 @@ JSON numbers must not have leading zeros. Write `billing_day` as `1`, not `01`.
 | `log_path` | both | Log file. Output also goes to stdout |
 | `max_connections` | both | Concurrent connections per process (default 256). Extra connections are dropped with a warning |
 | `idle_timeout` | both | Close a connection after this long with no data in either direction (default `5m`) |
+| `pool.enabled` | client | Keep a few warm TLS connections to the bridge, so new local connections skip the handshake. Off by default |
+| `pool.size` | client | How many warm connections to keep (default 4). Used only when `pool.enabled` is true |
+| `pool.idle_timeout` | client | How long an unused warm connection stays open before it closes (default `60s`) |
 | `remote_addr` | client | Bridge server, `host:port` |
 | `server_name` | client | TLS name, must match the server certificate |
 | `client_cert_file`, `client_key_file` | client | Client certificate and key. Set both or neither |
