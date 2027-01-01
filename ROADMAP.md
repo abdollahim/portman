@@ -25,15 +25,9 @@ This file lists planned work. Each item becomes a release when it's finished, te
 - **0.8.0**: Per-device accounting from the VLESS header. The client labels each tunnel connection by its UUID, and the report shows each device under its bridge group.
 - **0.8.1**: Per-device accounting is behind an `enabled` switch, off by default. When off, the client reads no VLESS header and behaves as in 0.7.x.
 - **0.8.2**: Fixed the categories validation tests so they run with the block enabled.
-- **0.9.0** (part 1): Startup errors name the fix, and readiness warnings flag files the `portman` user cannot read.
+- **0.9.0**: Startup errors name the fix and readiness warnings flag files the `portman` user cannot read. Releases are signed: each has `SHA256SUMS` and `SHA256SUMS.minisig2`, made with an offline key, and the release page lists the verification command next to the checksum table.
 
 ## Next
-
-### 0.9.0 (part 2): Release trust
-
-Planned:
-- Signed release files (for example with `cosign` or `minisign`), with verification steps in the README.
-- The release page lists the verification command next to the checksum table.
 
 ### 0.10.0: Connection reuse
 

@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - Startup errors name the fix. A permission problem on a log, state, or config path, a port already in use, a JSON number with a leading zero, and a missing file each print one line that says what to change.
 - Readiness warnings at startup: when a config or key file is not readable by the `portman` user, the journal says which file and the command to fix it.
+- Releases are signed. Each release has `SHA256SUMS` and `SHA256SUMS.minisig2`, made with an offline key. `portman.pub` in the repository is the public key. The README explains how to verify.
 
 ## [0.8.2] - 2026-12-26
 
