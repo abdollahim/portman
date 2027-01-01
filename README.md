@@ -927,7 +927,24 @@ Portman checks client identity with mutual TLS when `client_ca_file` is set, and
 - **Protect the panels.** Use strong, unique passwords for 3X-UI. Restrict the panel ports to your own IP with ufw, if you always connect from one address.
 - **Protect SSH.** Use key-based login, and keep `fail2ban` running with its `sshd` jail.
 - **Keep updated.** Run `sudo apt update && sudo apt upgrade` regularly, and update 3X-UI and Xray through their own update paths.
-- **Verify downloads.** Each release has `checksums-<version>.txt`. Run `sha256sum -c checksums-<version>.txt --ignore-missing` and don't install a file whose hash doesn't match.
+
+### Verify downloads
+
+Each release includes `SHA256SUMS`, which lists the SHA-256 hash of every binary, and `SHA256SUMS.minisig2`, a signature made with the project's offline key. The public key is `portman.pub` in the repository.
+
+Verify the signature first, then the binary. With minisign:
+
+```bash
+minisign -V -p portman.pub -m SHA256SUMS -x SHA256SUMS.minisig2
+```
+
+The first command must print `Signature and comment signature verified`. Then check the binary against the list:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+It must print `OK` for the binary you downloaded. If either check fails, don't install the file.
 
 Report security problems privately to the maintainer, not in a public issue.
 
