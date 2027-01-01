@@ -26,17 +26,9 @@ This file lists planned work. Each item becomes a release when it's finished, te
 - **0.8.1**: Per-device accounting is behind an `enabled` switch, off by default. When off, the client reads no VLESS header and behaves as in 0.7.x.
 - **0.8.2**: Fixed the categories validation tests so they run with the block enabled.
 - **0.9.0**: Startup errors name the fix and readiness warnings flag files the `portman` user cannot read. Releases are signed: each has `SHA256SUMS` and `SHA256SUMS.minisig2`, made with an offline key, and the release page lists the verification command next to the checksum table.
+- **0.10.0**: Connection pool on the client, off by default. Warm TLS connections are reused for new local connections. Measured on the real bridge before it is enabled by default.
 
 ## Next
-
-### 0.10.0: Connection reuse
-
-Problem: each local connection pays a new TLS handshake, which adds about 250 ms on a long link.
-
-Planned:
-- Keep a small pool of warm TLS connections to the server and reuse them for new local connections.
-- Idle connections in the pool close after a timeout.
-- Measured before and after with the `dial took` log lines, so the change is justified by numbers.
 
 ## Later
 

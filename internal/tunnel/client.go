@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"crypto/tls"
 	"log"
 	"net"
 	"time"
@@ -58,6 +59,12 @@ func RunClient(cfg config.Config) {
 		labels = newLabelMap(cfg.Stats.Categories)
 	}
 
+	var pool *Pool
+	if cfg.Pool.Enabled {
+		pool = NewPool(cfg)
+		defer pool.Close()
+	}
+
 	slots := newLimiter(cfg.MaxConn())
 	logging.Logf("info", "client listening on %s, tunnel to %s (max %d connections, idle timeout %s)",
 		cfg.ListenAddr, cfg.RemoteAddr, cfg.MaxConn(), cfg.IdleDuration())
@@ -76,12 +83,12 @@ func RunClient(cfg config.Config) {
 		}
 		go func() {
 			defer slots.release()
-			handleClientConn(conn, cfg, labels)
+			handleClientConn(conn, cfg, labels, pool)
 		}()
 	}
 }
 
-func handleClientConn(local net.Conn, cfg config.Config, labels *labelMap) {
+func handleClientConn(local net.Conn, cfg config.Config, labels *labelMap, pool *Pool) {
 	id := connSeq.Add(1)
 	start := time.Now()
 	defer local.Close()
@@ -103,7 +110,13 @@ func handleClientConn(local net.Conn, cfg config.Config, labels *labelMap) {
 		stream = &bufferedConn{Conn: local, r: rest}
 	}
 
-	remote, err := dialTLSWithRetry(cfg)
+	var remote *tls.Conn
+	var err error
+	if pool != nil {
+		remote, err = pool.Take()
+	} else {
+		remote, err = dialTLSWithRetry(cfg)
+	}
 	if err != nil {
 		logging.Logf("error", "conn#%d TLS dial to %s failed: %v", id, cfg.RemoteAddr, err)
 		return

@@ -7,6 +7,11 @@
   "client_key_file": "/etc/portman/client.key",
   "max_connections": 256,
   "idle_timeout": "5m",
+  "pool": {
+    "enabled": false,
+    "size": 4,
+    "idle_timeout": "60s"
+  },
   "log_level": "info",
   "log_path": "/var/log/portman/client.log",
   "stats": {

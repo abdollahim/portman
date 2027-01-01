@@ -16,11 +16,18 @@ import (
 // retryDelay is the base wait between dial attempts. Tests set it to 0.
 var retryDelay = time.Second
 
+// testRootCAs, when set, is the trust pool used instead of the system roots.
+// Only tests set it; the production client leaves it nil.
+var testRootCAs *x509.CertPool
+
 // clientTLSConfig builds the TLS settings used to dial the server.
 func clientTLSConfig(cfg config.Config) (*tls.Config, error) {
 	tc := &tls.Config{
 		ServerName: cfg.ServerName,
 		MinVersion: tls.VersionTLS12,
+	}
+	if testRootCAs != nil {
+		tc.RootCAs = testRootCAs
 	}
 	if cfg.ClientCertFile != "" {
 		cert, err := tls.LoadX509KeyPair(cfg.ClientCertFile, cfg.ClientKeyFile)

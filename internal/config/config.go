@@ -25,6 +25,7 @@ type Config struct {
 	ClientKeyFile  string `json:"client_key_file,omitempty"`
 	MaxConnections int    `json:"max_connections,omitempty"`
 	IdleTimeout    string `json:"idle_timeout,omitempty"`
+	Pool           Pool   `json:"pool"`
 	LogLevel       string `json:"log_level"`
 	LogPath        string `json:"log_path"`
 	Stats          Stats  `json:"stats"`
@@ -106,6 +107,36 @@ type Checks struct {
 	SendAt      Times    `json:"send_at,omitempty"`
 	Timezone    string   `json:"timezone,omitempty"`
 	TargetsFile string   `json:"targets_file,omitempty"`
+}
+
+// Pool controls the client's warm TLS connections to the bridge. It is off by
+// default, and when off the client dials per connection, as before.
+type Pool struct {
+	Enabled     bool   `json:"enabled"`
+	Size        int    `json:"size,omitempty"`
+	IdleTimeout string `json:"idle_timeout,omitempty"`
+}
+
+const (
+	defaultPoolSize = 4
+	defaultPoolIdle = 60 * time.Second
+)
+
+// PoolSize returns the number of warm connections to keep, with a default.
+func (p Pool) PoolSize() int {
+	if p.Size <= 0 {
+		return defaultPoolSize
+	}
+	return p.Size
+}
+
+// PoolIdle returns how long an unused warm connection stays open.
+func (p Pool) PoolIdle() time.Duration {
+	d, err := time.ParseDuration(p.IdleTimeout)
+	if err != nil || d <= 0 {
+		return defaultPoolIdle
+	}
+	return d
 }
 
 const (
@@ -302,6 +333,18 @@ func (c Config) Validate() error {
 	}
 	if err := c.Notify.validate(c.Stats, c.ClientCertFile, c.ClientKeyFile, c.ServerName); err != nil {
 		return err
+	}
+	if c.Pool.Enabled && c.Pool.Size < 0 {
+		return errors.New("pool.size cannot be negative")
+	}
+	if c.Pool.Enabled && c.Pool.IdleTimeout != "" {
+		d, err := time.ParseDuration(c.Pool.IdleTimeout)
+		if err != nil || d <= 0 {
+			return errors.New("pool.idle_timeout must be a positive duration such as 60s")
+		}
+	}
+	if c.Pool.Enabled && c.IsServer() {
+		return errors.New("pool is for the inside (client) server only")
 	}
 	return c.Checks.validate(c.Notify)
 }

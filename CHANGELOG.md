@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-01
+
+### Added
+- Connection pool on the client (`pool.enabled`, off by default). The client keeps a small number of warm TLS connections to the bridge, so a new local connection can use one without waiting for a handshake. Each warm connection serves one local connection and is then closed, so the wire protocol and the server are unchanged.
+- `pool.size` (default 4) and `pool.idle_timeout` (default 60s). Warm connections are created only when a client uses the inside server, and unused ones close after the timeout.
+
+### Notes
+- Pool is off by default. Enabling it changes only timing, not the traffic.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added
